@@ -1,0 +1,219 @@
+================================================================================
+Путь: ansible.cfg
+Строк: 14
+================================================================================
+[defaults]
+inventory           = inventory/hosts.yml
+roles_path          = roles
+host_key_checking   = False
+retry_files_enabled = False
+stdout_callback     = default
+result_format       = yaml
+interpreter_python  = auto_silent
+
+[privilege_escalation]
+become              = False
+become_method       = sudo
+become_user         = root
+become_ask_pass     = False
+
+################################################################################
+
+================================================================================
+Путь: inventory/hosts.yml
+Строк: 22
+================================================================================
+all:
+  children:
+    linux:
+      hosts:
+        db01:
+          ansible_host: 192.168.0.155
+          ansible_user: ansible
+        web01:
+          ansible_host: 192.168.0.156
+          ansible_user: ansible
+        app01:
+          ansible_host: 192.168.0.157
+          ansible_user: ansible
+    databases:
+      hosts:
+        db01:
+    web:
+      hosts:
+        web01:
+    apps:
+      hosts:
+        app01:
+
+################################################################################
+
+================================================================================
+Путь: playbooks/common.yml
+Строк: 15
+================================================================================
+---
+- name: Common packages for all linux hosts
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Install common packages
+      ansible.builtin.apt:
+        name:
+          - curl
+          - htop
+          - mc
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+################################################################################
+
+================================================================================
+Путь: playbooks/network.yml
+Строк: 4
+================================================================================
+- hosts: linux
+  become: true
+  roles:
+    - network
+
+################################################################################
+
+================================================================================
+Путь: playbooks/site.yml
+Строк: 4
+================================================================================
+---
+- import_playbook: network.yml
+- import_playbook: common.yml
+- import_playbook: web.yml
+
+################################################################################
+
+================================================================================
+Путь: playbooks/web.yml
+Строк: 13
+================================================================================
+---
+- name: Web-specific packages
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Install web packages
+      ansible.builtin.apt:
+        name:
+          - nginx
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+################################################################################
+
+================================================================================
+Путь: requirements.txt
+Строк: 10
+================================================================================
+ansible==14.4.0
+ansible-core==2.21.4
+cffi==2.1.1
+cryptography==50.0.1
+Jinja2==3.1.6
+MarkupSafe==3.0.3
+packaging==26.3
+pycparser==3.0
+PyYAML==6.0.3
+resolvelib==1.2.1
+
+################################################################################
+
+================================================================================
+Путь: roles/network/handlers/main.yml
+Строк: 18
+================================================================================
+- name: apply netplan
+  ansible.builtin.command: netplan try --timeout 20
+  register: netplan_apply
+  failed_when: netplan_apply.rc not in [0, 78]
+  changed_when: netplan_apply.rc == 0
+
+- name: reload networkd
+  ansible.builtin.systemd:
+    name: systemd-networkd
+    state: restarted
+    daemon_reload: true
+  listen: "apply netplan"
+
+- name: restart resolved
+  ansible.builtin.systemd:
+    name: systemd-resolved
+    state: restarted
+  listen: "apply netplan"
+
+################################################################################
+
+================================================================================
+Путь: roles/network/tasks/main.yml
+Строк: 31
+================================================================================
+- name: Render netplan config
+  ansible.builtin.template:
+    src: netplan-00-installer-config.yaml.j2
+    dest: /etc/netplan/00-installer-config.yaml
+    owner: root
+    group: root
+    mode: '0600'
+  notify:
+    - apply netplan
+    - restart resolved
+
+- name: Stat rendered netplan config
+  ansible.builtin.stat:
+    path: /etc/netplan/00-installer-config.yaml
+  register: netplan_stat
+  when: not ansible_check_mode
+
+- name: Fail if netplan file is suspiciously short
+  ansible.builtin.assert:
+    that:
+      - netplan_stat.stat.size | int > 50
+    fail_msg: "Rendered netplan file is too short ({{ netplan_stat.stat.size }} bytes) — check the template!"
+    success_msg: "netplan config looks valid ({{ netplan_stat.stat.size }} bytes)"
+  when: not ansible_check_mode
+
+- name: Validate netplan syntax
+  ansible.builtin.command: netplan generate
+  changed_when: false
+  register: netplan_gen
+  failed_when: netplan_gen.rc != 0
+  when: not ansible_check_mode
+
+################################################################################
+
+================================================================================
+Путь: roles/network/templates/netplan-00-installer-config.yaml.j2
+Строк: 13
+================================================================================
+network:
+  version: 2
+  renderer: networkd
+  ethernets:
+    {{ ansible_default_ipv4.interface }}:
+      dhcp4: no
+      addresses:
+        - {{ ansible_default_ipv4.address }}/24
+      routes:
+        - to: default
+          via: 192.168.0.2
+      nameservers:
+        addresses: [192.168.0.2, 1.1.1.1]
+
+################################################################################
+
+
+================================================================================
+ИТОГО ФАЙЛОВ: 10
+ИТОГО СТРОК ВО ВСЕХ ФАЙЛАХ: 144
+================================================================================

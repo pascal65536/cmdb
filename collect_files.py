@@ -114,7 +114,7 @@ def merge_files_to_txt(output_file, root_dir, extensions):
 
 if __name__ == "__main__":
     current_dir = os.path.dirname(os.path.abspath(__file__))
-    extensions = [".py", ".html", ".md", ".txt", ".sh", ".yml", ".ini", ".cfg", ".json"]
+    extensions = [".py", ".html", ".md", ".txt", ".sh", ".yml", ".ini", ".cfg", ".json", ".j2"]
     output_filename = "collected_files.txt"
     output_path = os.path.join(current_dir, output_filename)
     print(f"Поиск файлов в: {current_dir}")
