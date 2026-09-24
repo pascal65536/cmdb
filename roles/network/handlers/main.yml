@@ -1,3 +1,4 @@
+---
 - name: apply netplan
   ansible.builtin.command: netplan try --timeout 20
   register: netplan_apply

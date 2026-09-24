@@ -1,4 +1,7 @@
-- hosts: linux
+---
+- name: Network configuration for linux hosts
+  hosts: linux
   become: true
   roles:
     - network
+  
