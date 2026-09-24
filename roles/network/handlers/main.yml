@@ -3,3 +3,16 @@
   register: netplan_apply
   failed_when: netplan_apply.rc not in [0, 78]
   changed_when: netplan_apply.rc == 0
+
+- name: reload networkd
+  ansible.builtin.systemd:
+    name: systemd-networkd
+    state: restarted
+    daemon_reload: true
+  listen: "apply netplan"
+
+- name: restart resolved
+  ansible.builtin.systemd:
+    name: systemd-resolved
+    state: restarted
+  listen: "apply netplan"

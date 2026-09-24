@@ -1,0 +1,15 @@
+---
+- name: Common packages for all linux hosts
+  hosts: linux
+  become: true
+
+  tasks:
+    - name: Install common packages
+      ansible.builtin.apt:
+        name:
+          - curl
+          - htop
+          - mc
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
