@@ -5,10 +5,27 @@
     owner: root
     group: root
     mode: '0600'
-  notify: apply netplan
+  notify:
+    - apply netplan
+    - restart resolved
+
+- name: Stat rendered netplan config
+  ansible.builtin.stat:
+    path: /etc/netplan/00-installer-config.yaml
+  register: netplan_stat
+  when: not ansible_check_mode
+
+- name: Fail if netplan file is suspiciously short
+  ansible.builtin.assert:
+    that:
+      - netplan_stat.stat.size | int > 50
+    fail_msg: "Rendered netplan file is too short ({{ netplan_stat.stat.size }} bytes) — check the template!"
+    success_msg: "netplan config looks valid ({{ netplan_stat.stat.size }} bytes)"
+  when: not ansible_check_mode
 
 - name: Validate netplan syntax
   ansible.builtin.command: netplan generate
   changed_when: false
   register: netplan_gen
   failed_when: netplan_gen.rc != 0
+  when: not ansible_check_mode
