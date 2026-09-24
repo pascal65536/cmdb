@@ -1,0 +1,13 @@
+---
+- name: Install packages
+  hosts: web
+  become: true
+
+  tasks:
+    - name: Install base packages
+      ansible.builtin.apt:
+        name:
+          - curl
+          - htop
+        state: present
+        update_cache: true
