@@ -1,0 +1,14 @@
+- name: Render netplan config
+  ansible.builtin.template:
+    src: netplan-00-installer-config.yaml.j2
+    dest: /etc/netplan/00-installer-config.yaml
+    owner: root
+    group: root
+    mode: '0600'
+  notify: apply netplan
+
+- name: Validate netplan syntax
+  ansible.builtin.command: netplan generate
+  changed_when: false
+  register: netplan_gen
+  failed_when: netplan_gen.rc != 0

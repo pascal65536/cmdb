@@ -1,0 +1,5 @@
+- name: apply netplan
+  ansible.builtin.command: netplan try --timeout 20
+  register: netplan_apply
+  failed_when: netplan_apply.rc not in [0, 78]
+  changed_when: netplan_apply.rc == 0
