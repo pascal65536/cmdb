@@ -9,5 +9,6 @@
         name:
           - curl
           - htop
+          - mc
         state: present
         update_cache: true
