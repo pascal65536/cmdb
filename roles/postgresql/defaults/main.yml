@@ -1,22 +1,10 @@
 ---
-# Версия PostgreSQL (Ubuntu 22.04 — 14)
 postgresql_version: 14
-
-# Сетевые настройки
 postgresql_listen_addresses: "*"
 postgresql_port: 5432
-
-# Пароль суперпользователя postgres (для администрирования)
 postgresql_superuser_password: "admin12345"
-
-# Приложение
 postgresql_app_db: "app_database"
 postgresql_app_user: "app_user"
 postgresql_app_password: "user12345"
-
-# Разрешённые адреса для подключения app_user
-# В учебной среде — все; в проде — ограничить подсетью/конкретными IP
 postgresql_app_allowed_cidr: "0.0.0.0/0"
-
-# UFW
 postgresql_ufw_port: 5432

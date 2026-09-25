@@ -34,3 +34,21 @@
   register: netplan_gen
   failed_when: netplan_gen.rc != 0
   when: not ansible_check_mode
+
+- name: Get resolved status
+  ansible.builtin.command: resolvectl status
+  register: resolved_status
+  changed_when: false
+  failed_when: false
+  when:
+    - not ansible_check_mode
+    - "'dns' not in group_names"
+
+- name: Restart systemd-resolved if DNS not applied
+  ansible.builtin.systemd:
+    name: systemd-resolved
+    state: restarted
+  when:
+    - not ansible_check_mode
+    - "'dns' not in group_names"
+    - "'Current Scopes: DNS' not in (resolved_status.stdout | default(''))"

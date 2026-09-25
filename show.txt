@@ -1,0 +1,18 @@
+cd ~/git/cmdb && source .venv/bin/activate
+
+# 1. Ansible видит все хосты
+ansible all -m ping
+
+# 2. DNS работает
+ansible all -m shell -a 'dig @192.168.0.157 moodle.mkb2501.bit +short'
+ansible all -m shell -a 'dig @192.168.0.157 -x 192.168.0.156 +short'
+
+# 3. Web работает
+ansible all -m shell -a 'curl -sI http://moodle.mkb2501.bit/ | head -1'
+ansible all -m shell -a 'curl -s http://moodle.mkb2501.bit/health'
+
+# 4. БД работает с web01
+ssh -t pascal65536@192.168.0.156 'psql -h db01.mkb2501.bit -U app_user -d app_database -c "SELECT version();"'
+
+# 5. Идемпотентность
+ansible-playbook playbooks/site.yml -K

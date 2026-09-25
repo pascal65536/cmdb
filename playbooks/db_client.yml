@@ -1,5 +1,5 @@
 ---
-- name: PostgreSQL client on app hosts
+- name: PostgreSQL client on web hosts
   hosts: web
   become: true
   tasks:
