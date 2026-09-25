@@ -1,0 +1,11 @@
+// Forward zone
+zone "{{ dns_domain }}" {
+        type master;
+        file "/etc/bind/zones/db.{{ dns_domain }}";
+};
+
+// Reverse zone for 192.168.0.0/24
+zone "0.168.192.in-addr.arpa" {
+        type master;
+        file "/etc/bind/zones/db.192.168.0";
+};

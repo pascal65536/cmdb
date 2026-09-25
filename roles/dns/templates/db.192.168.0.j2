@@ -1,0 +1,17 @@
+;
+; BIND reverse data file for 192.168.0.0/24
+;
+$TTL    604800
+@       IN      SOA     {{ dns_ns_fqdn }}. root.{{ dns_domain }}. (
+                        {{ ansible_date_time.year }}{{ ansible_date_time.month }}{{ ansible_date_time.day }}01
+                        604800
+                        86400
+                        2419200
+                        604800 )
+;
+        IN      NS      {{ dns_ns_fqdn }}.
+
+; PTR records — last octet, reversed
+{% for name, host in dns_hosts.items() %}
+{{ host.ip.split('.')[-1] }}  IN  PTR  {{ host.fqdn }}.
+{% endfor %}

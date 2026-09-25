@@ -1,4 +1,5 @@
 ---
 - import_playbook: network.yml
 - import_playbook: common.yml
+- import_playbook: dns.yml
 - import_playbook: web.yml

@@ -1,0 +1,21 @@
+options {
+        directory "/var/cache/bind";
+
+        allow-query { any; };
+        recursion yes;
+        allow-recursion {
+{% for net in dns_allow_recursion %}
+                {{ net }};
+{% endfor %}
+        };
+
+        forwarders {
+{% for fwd in dns_forwarders %}
+                {{ fwd }};
+{% endfor %}
+        };
+
+        dnssec-validation auto;
+        listen-on-v6 { none; };
+        listen-on { any; };
+};

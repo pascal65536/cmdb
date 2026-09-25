@@ -1,0 +1,7 @@
+---
+- name: Install and configure DNS server
+  hosts: dns
+  become: true
+  roles:
+    - dns
+  
