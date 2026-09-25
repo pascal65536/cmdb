@@ -1,13 +1,6 @@
 ---
-- name: Web-specific packages
+- name: Web server
   hosts: web
   become: true
-
-  tasks:
-    - name: Install web packages
-      ansible.builtin.apt:
-        name:
-          - nginx
-        state: present
-        update_cache: true
-        cache_valid_time: 3600
+  roles:
+    - nginx

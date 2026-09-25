@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <title>{{ inventory_hostname | upper }} {{ dns_domain | default('mkb2501.bit') }}</title>
+</head>
+<body>
+    <h1>{{ inventory_hostname | upper }} {{ dns_domain | default('mkb2501.bit') }}</h1>
+    <p>Хост: {{ inventory_hostname }}</p>
+    <p>IP: {{ ansible_facts["default_ipv4"]["address"] }}</p>
+    <p>ОС: {{ ansible_facts["distribution"] }} {{ ansible_facts["distribution_version"] }}</p>
+    <p>Развёрнуто через Ansible</p>
+</body>
+</html>

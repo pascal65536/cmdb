@@ -1,0 +1,6 @@
+---
+nginx_server_name: "mkb2501.bit www.mkb2501.bit moodle.mkb2501.bit"
+nginx_root: /var/www/mkb2501
+nginx_port: 80
+nginx_site_name: mkb2501
+nginx_remove_default: true
