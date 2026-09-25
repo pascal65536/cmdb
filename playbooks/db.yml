@@ -1,0 +1,6 @@
+---
+- name: Database server
+  hosts: databases
+  become: true
+  roles:
+    - postgresql

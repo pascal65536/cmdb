@@ -1,0 +1,11 @@
+---
+- name: PostgreSQL client on app hosts
+  hosts: web
+  become: true
+  tasks:
+    - name: Install postgresql-client
+      ansible.builtin.apt:
+        name: postgresql-client
+        state: present
+        update_cache: true
+        cache_valid_time: 3600

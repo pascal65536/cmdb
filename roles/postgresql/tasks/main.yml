@@ -1,0 +1,82 @@
+---
+- name: Install PostgreSQL packages
+  ansible.builtin.apt:
+    name:
+      - postgresql
+      - postgresql-contrib
+      - python3-psycopg2
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure PostgreSQL is running and enabled
+  ansible.builtin.systemd:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Configure listen_addresses
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/postgresql.conf"
+    regexp: "^#?listen_addresses\\s*="
+    line: "listen_addresses = '{{ postgresql_listen_addresses }}'"
+    state: present
+    backup: true
+  notify: restart postgresql
+
+- name: Configure pg_hba rule for app_user
+  ansible.builtin.lineinfile:
+    path: "/etc/postgresql/{{ postgresql_version }}/main/pg_hba.conf"
+    line: "host {{ postgresql_app_db }} {{ postgresql_app_user }} {{ postgresql_app_allowed_cidr }} scram-sha-256"
+    state: present
+    insertafter: "^# Allow replication connections"
+    backup: true
+  notify: restart postgresql
+
+- name: Set postgres superuser password
+  ansible.builtin.shell: |
+    sudo -u postgres psql -c "ALTER USER postgres WITH ENCRYPTED PASSWORD '{{ postgresql_superuser_password }}';"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+
+- name: Create app_user
+  ansible.builtin.shell: |
+    sudo -u postgres psql -tc "SELECT 1 FROM pg_roles WHERE rolname='{{ postgresql_app_user }}'" \
+    | grep -q 1 || sudo -u postgres psql -c "CREATE USER {{ postgresql_app_user }} WITH PASSWORD '{{ postgresql_app_password }}';"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+
+- name: Create app_database
+  ansible.builtin.shell: |
+    sudo -u postgres psql -tc "SELECT 1 FROM pg_database WHERE datname='{{ postgresql_app_db }}'" \
+    | grep -q 1 || sudo -u postgres psql -c "CREATE DATABASE {{ postgresql_app_db }} OWNER {{ postgresql_app_user }};"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+
+- name: Grant all privileges on app_database
+  ansible.builtin.shell: |
+    sudo -u postgres psql -c "GRANT ALL PRIVILEGES ON DATABASE {{ postgresql_app_db }} TO {{ postgresql_app_user }};"
+  args:
+    executable: /bin/bash
+  changed_when: false
+  no_log: true
+
+- name: Check if ufw is installed
+  ansible.builtin.command: which ufw
+  register: ufw_check
+  changed_when: false
+  failed_when: false
+
+- name: Allow PostgreSQL port through UFW
+  community.general.ufw:
+    rule: allow
+    port: "{{ postgresql_ufw_port }}"
+    proto: tcp
+    comment: "PostgreSQL"
+  when: ufw_check.rc == 0  
