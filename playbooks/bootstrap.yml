@@ -27,3 +27,4 @@
         user: "{{ bootstrap_user }}"
         key: "{{ bootstrap_ssh_pubkey }}"
         state: present
+        exclusive: false

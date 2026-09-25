@@ -10,4 +10,3 @@ users_list:
     groups: [sudo]
     shell: /bin/bash
     ssh_key: "{{ lookup('file', 'ssh_keys/student.pub') }}"
-

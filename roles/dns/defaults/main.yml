@@ -1,3 +1,4 @@
+---
 dns_domain: mkb2501.bit
 dns_ns_fqdn: ns1.mkb2501.bit
 dns_ns_ip: 192.168.0.157
