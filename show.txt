@@ -13,6 +13,10 @@ ansible all -m shell -a 'curl -s http://moodle.mkb2501.bit/health'
 
 # 4. БД работает с web01
 ssh -t pascal65536@192.168.0.156 'psql -h db01.mkb2501.bit -U app_user -d app_database -c "SELECT version();"'
+# пароль: user12345
 
 # 5. Идемпотентность
 ansible-playbook playbooks/site.yml -K
+
+# 6. Выключить ВМ
+ansible all -b -K -m shell -a 'shutdown -h now'
