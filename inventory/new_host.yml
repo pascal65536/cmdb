@@ -1,0 +1,5 @@
+all:
+  hosts:
+    new01:
+      ansible_host: 192.168.0.158
+      ansible_user: pascal65536

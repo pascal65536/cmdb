@@ -1,0 +1,6 @@
+---
+- name: Manage users on linux hosts
+  hosts: linux
+  become: true
+  roles:
+    - users

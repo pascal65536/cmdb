@@ -1,0 +1,29 @@
+---
+- name: Bootstrap ansible user on new host
+  hosts: all
+  become: true
+  vars:
+    bootstrap_user: ansible
+    bootstrap_admin_group: sudo
+    bootstrap_ssh_pubkey: "{{ lookup('file', 'files/ssh_keys/ansible.pub') }}"
+
+  tasks:
+    - name: Ensure admin group exists
+      ansible.builtin.group:
+        name: "{{ bootstrap_admin_group }}"
+        state: present
+
+    - name: Create ansible user
+      ansible.builtin.user:
+        name: "{{ bootstrap_user }}"
+        groups: "{{ bootstrap_admin_group }}"
+        append: true
+        shell: /bin/bash
+        create_home: true
+        state: present
+
+    - name: Deploy ansible SSH key
+      ansible.posix.authorized_key:
+        user: "{{ bootstrap_user }}"
+        key: "{{ bootstrap_ssh_pubkey }}"
+        state: present

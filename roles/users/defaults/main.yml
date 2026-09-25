@@ -1,0 +1,13 @@
+---
+users_admin_group: sudo
+
+users_list:
+  - name: pascal65536
+    groups: [sudo]
+    shell: /bin/bash
+    ssh_key: "{{ lookup('file', 'ssh_keys/pascal65536.pub') }}"
+  - name: student
+    groups: [sudo]
+    shell: /bin/bash
+    ssh_key: "{{ lookup('file', 'ssh_keys/student.pub') }}"
+

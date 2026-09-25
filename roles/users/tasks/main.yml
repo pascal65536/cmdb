@@ -1,0 +1,32 @@
+---
+- name: Ensure admin group exists
+  ansible.builtin.group:
+    name: "{{ users_admin_group }}"
+    state: present
+
+- name: Create users
+  ansible.builtin.user:
+    name: "{{ item.name }}"
+    groups: "{{ item.groups | default([]) }}"
+    append: true
+    shell: "{{ item.shell | default('/bin/bash') }}"
+    create_home: true
+    state: present
+    password: "{{ item.password | default(omit) }}"
+    update_password: on_create
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+- name: Deploy SSH authorized keys
+  ansible.posix.authorized_key:
+    user: "{{ item.name }}"
+    key: "{{ item.ssh_key }}"
+    state: present
+    exclusive: false
+    path: "/home/{{ item.name }}/.ssh/authorized_keys"
+    manage_dir: true
+  loop: "{{ users_list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when: item.ssh_key is defined
