@@ -1,0 +1,63 @@
+# ============================================================
+# Baseline BL-001 — учебный стенд cmdb (web01, db01, app01)
+# Что должно быть. Формат удобен для адаптации в playbook проверки.
+# ============================================================
+baseline_id: BL-001
+version: "1.0"
+approved_at: "2026-10-21"
+owner: pascal65536 (группа mkb2501)
+
+scope:
+  - web01     # 192.168.0.156, nginx
+  - db01      # 192.168.0.155, PostgreSQL 14
+  - app01     # 192.168.0.157, BIND9
+
+# --- Общие требования (все CI из scope) ---
+requirements:
+  ssh:
+    port: 22
+    # Ubuntu по умолчанию: root без пароля запрещен, с ключом допускается.
+    # sshd -T печатает это как "without-password" (устаревший алиас
+    # prohibit-password) — оба написания считаются соответствием.
+    root_login: "prohibit-password"
+
+  logging:
+    service: systemd-journald
+    state: active
+
+  accounts:
+    # Разрешенные члены группы sudo ПО CI.
+    # Нюанс стенда: роль users покрывает группу linux (db01, web01),
+    # app01 в нее не входит -> там нет student. Зафиксировано как baseline.
+    sudo_members:
+      web01: [ansible, pascal65536, student]
+      db01:  [ansible, pascal65536, student]
+      app01: [ansible, pascal65536]
+
+  network:
+    # Разрешены ТОЛЬКО эти порты на внешних интерфейсах.
+    # Loopback (127.0.0.0/8, ::1) не контролируется: там слушают
+    # systemd-resolved (127.0.0.53:53), rndc BIND (127.0.0.1:953) и т.п.
+    allowed_ports:
+      web01: [22, 80]
+      db01:  [22, 5432]
+      app01: [22, 53]
+
+  services:
+    # Обязательные службы по роли CI
+    role_service:
+      web01: nginx
+      db01: postgresql
+      app01: named
+
+# --- История версий (требование методички) ---
+version_history:
+  - version: "1.0"
+    date: "2026-10-21"
+    change: "Первичное утверждение"
+    reason: "Исходные требования (SSH, journald, порты, sudo, службы ролей)"
+  # Пример дальнейшего развития:
+  # - version: "1.1"
+  #   date: "2026-10-2X"
+  #   change: "Усилен PermitRootLogin до 'no'; добавлен student в sudo app01"
+  #   reason: "Повышение контроля SSH и унификация учетных записей"

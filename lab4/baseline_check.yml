@@ -1,0 +1,129 @@
+---
+# ============================================================
+# Проверка соответствия baseline BL-001 v1.0
+# Запуск из корня проекта: ansible-playbook lab4/baseline_check.yml -K
+# Отчет PASS/FAIL печатается по каждому хосту; при любом FAIL
+# playbook завершается с ошибкой (осознанное поведение для демо drift).
+# ============================================================
+- name: Проверка соответствия baseline BL-001
+  hosts: all
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Загрузить baseline
+      ansible.builtin.include_vars:
+        file: "{{ playbook_dir }}/baseline.yml"
+      run_once: true
+
+    # ---------- Фактические значения (источники проверки) ----------
+    - name: "FACT: прослушиваемые порты (ss -tln, без loopback 127.0.0.0/8 и ::1)"
+      ansible.builtin.shell: |
+        ss -tlnH | awk '{print $4}'           | grep -vE '^(127\.|\[::1\]|::1)'           | awk -F: '{print $NF}' | sort -un | tr '\n' ' '
+      register: fact_ports
+      changed_when: false
+
+    - name: "FACT: конфигурация sshd (sshd -T)"
+      ansible.builtin.command: sshd -T
+      register: fact_sshd
+      changed_when: false
+
+    - name: "FACT: члены группы sudo (getent group sudo)"
+      ansible.builtin.shell: "getent group sudo | cut -d: -f4 | tr ',' ' '"
+      register: fact_sudo
+      changed_when: false
+
+    - name: "FACT: состояние ролевой службы (systemctl is-active)"
+      ansible.builtin.command: "systemctl is-active {{ requirements.services.role_service[inventory_hostname] }}"
+      register: fact_role_service
+      changed_when: false
+      failed_when: false
+
+    - name: "FACT: состояние службы журналирования (systemctl is-active)"
+      ansible.builtin.command: "systemctl is-active {{ requirements.logging.service }}"
+      register: fact_journald
+      changed_when: false
+      failed_when: false
+
+    # ---------- Проверки требований ----------
+    - name: "BL-001/SSH: порт {{ requirements.ssh.port }} слушается"
+      ansible.builtin.assert:
+        that:
+          - requirements.ssh.port | string in fact_ports.stdout.split()
+        success_msg: "PASS: SSH порт {{ requirements.ssh.port }} слушается (источник: ss -tln)"
+        fail_msg: "FAIL: SSH порт {{ requirements.ssh.port }} не слушается (источник: ss -tln)"
+      ignore_errors: true
+      register: chk_ssh_port
+
+    - name: "BL-001/NETWORK: только разрешенные порты {{ requirements.network.allowed_ports[inventory_hostname] | join(', ') }}"
+      ansible.builtin.assert:
+        that:
+          - (fact_ports.stdout.split() | map('int') | sort) == (requirements.network.allowed_ports[inventory_hostname] | sort)
+        success_msg: "PASS: порты = {{ fact_ports.stdout }} (источник: ss -tln)"
+        fail_msg: "FAIL: фактические порты '{{ fact_ports.stdout }}', ожидались {{ requirements.network.allowed_ports[inventory_hostname] | sort | join(', ') }} (источник: ss -tln)"
+      ignore_errors: true
+      register: chk_ports
+
+    - name: "BL-001/SSH: PermitRootLogin = {{ requirements.ssh.root_login }}"
+      ansible.builtin.assert:
+        that:
+          - ("permitrootlogin prohibit-password" in fact_sshd.stdout | lower) or ("permitrootlogin without-password" in fact_sshd.stdout | lower)
+        success_msg: "PASS: PermitRootLogin (источник: sshd -T)"
+        fail_msg: "FAIL: PermitRootLogin, факт: {{ (fact_sshd.stdout | lower | regex_search('permitrootlogin.*')).split()[1] }} (источник: sshd -T)"
+      ignore_errors: true
+      register: chk_rootlogin
+
+    - name: "BL-001/LOGGING: {{ requirements.logging.service }} active"
+      ansible.builtin.assert:
+        that:
+          - fact_journald.stdout == 'active'
+        success_msg: "PASS: служба журналирования активна (источник: systemctl is-active)"
+        fail_msg: "FAIL: служба журналирования: {{ fact_journald.stdout }} (источник: systemctl is-active)"
+      ignore_errors: true
+      register: chk_journald
+
+    - name: "BL-001/ACCOUNTS: только утвержденные sudo-пользователи"
+      ansible.builtin.assert:
+        that:
+          - (fact_sudo.stdout.split() | sort) == (requirements.accounts.sudo_members[inventory_hostname] | sort)
+        success_msg: "PASS: sudo = {{ fact_sudo.stdout.split() | sort | join(', ') }} (источник: getent group sudo)"
+        fail_msg: "FAIL: sudo-члены '{{ fact_sudo.stdout.split() | sort | join(', ') }}', ожидались {{ requirements.accounts.sudo_members[inventory_hostname] | sort | join(', ') }} (источник: getent group sudo)"
+      ignore_errors: true
+      register: chk_sudo
+
+    - name: "BL-001/SERVICES: ролевая служба {{ requirements.services.role_service[inventory_hostname] }} активна"
+      ansible.builtin.assert:
+        that:
+          - fact_role_service.stdout == 'active'
+        success_msg: "PASS: {{ requirements.services.role_service[inventory_hostname] }} active (источник: systemctl is-active)"
+        fail_msg: "FAIL: {{ requirements.services.role_service[inventory_hostname] }}: {{ fact_role_service.stdout | default('недоступна') }} (источник: systemctl is-active)"
+      ignore_errors: true
+      register: chk_role_service
+
+    # ---------- Отчет ----------
+    - name: Сформировать отчет PASS/FAIL
+      ansible.builtin.set_fact:
+        bl_report: "{{ bl_report | default([]) + [item] }}"
+      loop:
+        - "SSH порт {{ requirements.ssh.port }}:         {{ 'FAIL' if chk_ssh_port.failed else 'PASS' }}"
+        - "Список портов:               {{ 'FAIL' if chk_ports.failed else 'PASS' }} (факт: {{ fact_ports.stdout | trim }})"
+        - "PermitRootLogin:             {{ 'FAIL' if chk_rootlogin.failed else 'PASS' }}"
+        - "systemd-journald:            {{ 'FAIL' if chk_journald.failed else 'PASS' }}"
+        - "sudo-пользователи:           {{ 'FAIL' if chk_sudo.failed else 'PASS' }} (факт: {{ fact_sudo.stdout.split() | sort | join(', ') }})"
+        - "Служба роли:                 {{ 'FAIL' if chk_role_service.failed else 'PASS' }}"
+
+    - name: Отчет по {{ inventory_hostname }} (BL-001 v{{ version }}, {{ approved_at }})
+      ansible.builtin.debug:
+        msg: "{{ bl_report }}"
+
+    - name: Итог проверки baseline
+      ansible.builtin.assert:
+        that:
+          - not chk_ssh_port.failed
+          - not chk_ports.failed
+          - not chk_rootlogin.failed
+          - not chk_journald.failed
+          - not chk_sudo.failed
+          - not chk_role_service.failed
+        success_msg: "ИТОГ {{ inventory_hostname }}: все проверки PASS"
+        fail_msg: "ИТОГ {{ inventory_hostname }}: обнаружено отклонение от BL-001 (configuration drift!)"

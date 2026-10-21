@@ -1,0 +1,31 @@
+cd ~/git/cmdb && source .venv/bin/activate
+
+# 0. Права на скрипт drift (НЕ ПРОПУСКАТЬ)
+chmod +x lab4/drift_demo.sh
+
+# 1. Исходная проверка baseline BL-001 v1.0 — все PASS
+ansible-playbook lab4/baseline_check.yml -K
+# ожидаем: на каждом хосте 6x PASS, итог "все проверки PASS", recap failed=0
+
+# 2. Создаем configuration drift: лишний порт 8080 на web01
+./lab4/drift_demo.sh drift
+# в выводе ss -tln виден 0.0.0.0:8080
+
+# 3. Повторная проверка — обнаружено отклонение (FAIL)
+ansible-playbook lab4/baseline_check.yml -K
+# ожидаем: web01 "Список портов: FAIL (факт: 22 80 8080)"
+#          "ИТОГ web01: обнаружено отклонение от BL-001 (configuration drift!)"
+# db01 и app01 остаются все PASS
+
+# 4. Устраняем drift
+./lab4/drift_demo.sh restore
+# в выводе ss -tln порта 8080 больше нет
+
+# 5. Финальная проверка — возврат к baseline, все PASS
+ansible-playbook lab4/baseline_check.yml -K
+
+# 6. Содержимое baseline и версии
+cat lab4/baseline.yml
+
+# 7. Выключить ВМ
+ansible all -b -K -m shell -a 'shutdown -h now'
