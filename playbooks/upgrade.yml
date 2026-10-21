@@ -1,0 +1,16 @@
+---
+- name: Upgrade all Ubuntu hosts
+  hosts: all
+  become: true
+  serial: 1  
+  tasks:
+    - name: Full upgrade
+      ansible.builtin.apt:
+        upgrade: dist
+        update_cache: true
+        autoremove: true
+        autoclean: true
+
+    - name: Reboot if kernel updated
+      ansible.builtin.reboot:
+      when: ansible_facts['pkg_mgr'] is defined

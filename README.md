@@ -107,6 +107,37 @@ ansible-playbook playbooks/web.yml -K        # только nginx
 ansible-playbook playbooks/db.yml -K         # только PostgreSQL
 ```
 
+### Обновление всех хостов
+
+Ad-hoc (одной командой):
+```bash
+ansible all -b -K -m apt -a "update_cache=yes upgrade=dist autoremove=yes autoclean=yes"
+```
+
+Или плейбуком — `playbooks/upgrade.yml`:
+```yaml
+---
+- name: Upgrade all Ubuntu hosts
+  hosts: all
+  become: true
+  serial: 1                    # по очереди, не все разом
+  tasks:
+    - name: Full upgrade
+      ansible.builtin.apt:
+        upgrade: dist
+        update_cache: true
+        autoremove: true
+        autoclean: true
+
+    - name: Reboot if kernel updated
+      ansible.builtin.reboot:
+      when: ansible_facts['pkg_mgr'] is defined
+```
+
+```bash
+ansible-playbook playbooks/upgrade.yml -K
+```
+
 ### Bootstrap нового хоста
 ```bash
 # В inventory/new_host.yml — один хост с ansible_user: pascal65536
@@ -128,9 +159,10 @@ cmdb/
 │   ├── hosts.yml
 │   └── group_vars/all.yml
 ├── playbooks/
+│   ├── db.yml, db_client.yml, bootstrap.yml
 │   ├── site.yml, network.yml, common.yml,
 │   ├── users.yml, dns.yml, web.yml,
-│   ├── db.yml, db_client.yml, bootstrap.yml
+│   ├── upgrade.yml, hostname.yml
 │   └── files/ssh_keys/ansible.pub
 └── roles/
     ├── network/
