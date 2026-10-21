@@ -1,0 +1,53 @@
+1. Запустить ВМ USQL_155, UWEB_156, UDNS_157 в VMware.
+
+2. На honor: `cd ~/git/cmdb && source .venv/bin/activate`.
+
+# Доступность хостов
+ansible all -m ping
+
+# DNS
+ansible all -m shell -a 'dig @192.168.0.157 moodle.mkb2501.bit +short'
+
+ansible all -m shell -a 'dig @192.168.0.157 -x 192.168.0.156 +short'
+
+# Web
+curl -sI http://moodle.mkb2501.bit/ | head -1
+curl -s http://moodle.mkb2501.bit/health
+
+# БД
+ssh -t pascal65536@192.168.0.156 'psql -h db01.mkb2501.bit -U app_user -d app_database -c "SELECT version();"'
+# пароль user12345
+
+# Идемпотентность
+ansible-playbook playbooks/site.yml -K
+
+
+# показать цепочку Facts -> нормализация -> СУБД -> контроль изменений.
+
+# Сбор facts
+cd ~/git/cmdb && ansible all -m setup --tree lab3/facts/ && ls lab3/facts/
+#   → app01 db01 web01. `head -c 200 lab3/facts/db01` — показать JSON.
+
+# Схема БД
+cd lab3 && cat schema.sql
+sqlite3 cmdb.db ".schema ci"
+
+# Загрузка
+python3 load_cmdb.py
+
+# Содержимое CMDB
+sqlite3 cmdb.db "SELECT * FROM ci;"
+sqlite3 cmdb.db < verify.sql
+
+# Контроль изменений + дубликаты
+cd ~/git/cmdb && rm -rf lab3/facts/* && ansible all -m setup --tree lab3/facts/
+cd lab3 && python3 load_cmdb.py
+#   → ожидаем: `0 новых`, `~ uptime_seconds: старое -> новое`, итог «0 новых, 3 изменено».
+
+sqlite3 cmdb.db "SELECT ci_id,attribute_name,COUNT(*) FROM ci_attributes GROUP BY ci_id,attribute_name HAVING COUNT(*)>1;"
+
+sqlite3 cmdb.db "SELECT COUNT(*) FROM ci;"
+
+# Остановка стенда
+cd ~/git/cmdb
+ansible all -b -K -m shell -a 'shutdown -h now'
