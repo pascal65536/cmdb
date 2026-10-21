@@ -1,5 +1,6 @@
 ---
 dns_domain: mkb2501.bit
+network_gateway: 192.168.0.2
 dns_client_nameservers:
   - 192.168.0.157
   - 192.168.0.2

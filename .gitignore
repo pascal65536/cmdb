@@ -7,5 +7,5 @@ __pycache__/
 inventory/new_host.yml
 ssh_keys/
 *.pub
-collected_files.*
-
+collected_files.txt
+collect_files.py
