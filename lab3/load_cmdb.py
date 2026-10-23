@@ -69,7 +69,6 @@ def main():
         sys.exit(f"В каталоге {FACTS_DIR}/ нет файлов. "
                  f"Сначала: ansible all -m setup --tree {FACTS_DIR}/")
 
-    # Если БД ещё нет — инициализируем схемой из schema.sql
     if not Path(DB).exists():
         schema_path = Path(__file__).parent / "schema.sql"
         if not schema_path.exists():
@@ -98,7 +97,6 @@ def main():
         ci_new = cur.execute(
             "SELECT 1 FROM ci WHERE name = ?", (hostname,)).fetchone() is None
 
-        # CI: создать или обновить (без дубликатов)
         cur.execute(
             """INSERT INTO ci (ci_id, name, type, role, owner, criticality, status)
                VALUES (?, ?, 'Server', ?, 'IT', 'High', 'In operation')
