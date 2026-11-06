@@ -1,10 +1,10 @@
-#!/usr/bin/env python3
 """ЛР3: загрузчик Ansible Facts -> SQLite CMDB.
 
 Читает JSON-файлы из каталога facts/ (ansible all -m setup --tree facts/),
 создает/обновляет CI и их атрибуты в cmdb.db без дубликатов (UPSERT),
 печатает отчет: что новое, что изменилось, что без изменений.
 """
+
 import glob
 import json
 import sqlite3
@@ -25,17 +25,17 @@ ROLE_MAP = {
 
 # (имя атрибута в CMDB, путь в Ansible Facts)
 ATTRIBUTES = [
-    ("hostname",       "ansible_hostname"),
-    ("os",             "ansible_distribution"),
-    ("os_version",     "ansible_distribution_version"),
-    ("os_family",      "ansible_os_family"),
-    ("kernel",         "ansible_kernel"),
-    ("arch",           "ansible_architecture"),
-    ("cpu_vcpus",      "ansible_processor_vcpus"),
-    ("ram_mb",         "ansible_memtotal_mb"),
-    ("ip_address",     "ansible_default_ipv4.address"),
-    ("mac_address",    "ansible_default_ipv4.macaddress"),
-    ("dns_nameservers","ansible_dns.nameservers"),
+    ("hostname", "ansible_hostname"),
+    ("os", "ansible_distribution"),
+    ("os_version", "ansible_distribution_version"),
+    ("os_family", "ansible_os_family"),
+    ("kernel", "ansible_kernel"),
+    ("arch", "ansible_architecture"),
+    ("cpu_vcpus", "ansible_processor_vcpus"),
+    ("ram_mb", "ansible_memtotal_mb"),
+    ("ip_address", "ansible_default_ipv4.address"),
+    ("mac_address", "ansible_default_ipv4.macaddress"),
+    ("dns_nameservers", "ansible_dns.nameservers"),
     ("uptime_seconds", "ansible_uptime_seconds"),
     ("virtualization", "ansible_virtualization_type"),
 ]
@@ -64,10 +64,14 @@ def normalize(value):
 
 
 def main():
-    files = sorted(f for f in glob.glob(str(Path(FACTS_DIR) / "*")) if Path(f).is_file())
+    files = sorted(
+        f for f in glob.glob(str(Path(FACTS_DIR) / "*")) if Path(f).is_file()
+    )
     if not files:
-        sys.exit(f"В каталоге {FACTS_DIR}/ нет файлов. "
-                 f"Сначала: ansible all -m setup --tree {FACTS_DIR}/")
+        sys.exit(
+            f"В каталоге {FACTS_DIR}/ нет файлов. "
+            f"Сначала: ansible all -m setup --tree {FACTS_DIR}/"
+        )
 
     if not Path(DB).exists():
         schema_path = Path(__file__).parent / "schema.sql"
@@ -94,8 +98,10 @@ def main():
             continue
 
         ci_id = f"CI-{hostname.upper()}"
-        ci_new = cur.execute(
-            "SELECT 1 FROM ci WHERE name = ?", (hostname,)).fetchone() is None
+        ci_new = (
+            cur.execute("SELECT 1 FROM ci WHERE name = ?", (hostname,)).fetchone()
+            is None
+        )
 
         cur.execute(
             """INSERT INTO ci (ci_id, name, type, role, owner, criticality, status)
@@ -107,10 +113,14 @@ def main():
             (ci_id, hostname, ROLE_MAP.get(hostname, "Server")),
         )
 
-        print(f"\n=== {hostname} ({ci_id}) — CI "
-              f"{'создан' if ci_new else 'уже есть, обновляем атрибуты'} ===")
+        print(
+            f"\n=== {hostname} ({ci_id}) — CI "
+            f"{'создан' if ci_new else 'уже есть, обновляем атрибуты'} ==="
+        )
 
-        n_new = n_changed = n_same = 0
+        n_new = 0
+        n_changed = 0
+        n_same = 0
         for attr_name, fact_key in ATTRIBUTES:
             value = normalize(get(facts, fact_key))
             if value is None:
@@ -118,7 +128,8 @@ def main():
             old = cur.execute(
                 "SELECT attribute_value FROM ci_attributes "
                 "WHERE ci_id = ? AND attribute_name = ?",
-                (ci_id, attr_name)).fetchone()
+                (ci_id, attr_name),
+            ).fetchone()
             if old is None:
                 status, n_new = "NEW", n_new + 1
             elif old[0] == value:
@@ -141,13 +152,17 @@ def main():
         total_new += n_new
         total_changed += n_changed
         total_same += n_same
-        print(f"  атрибутов: {n_new} новых, {n_changed} изменено, "
-              f"{n_same} без изменений")
+        print(
+            f"  атрибутов: {n_new} новых, {n_changed} изменено, "
+            f"{n_same} без изменений"
+        )
 
     conn.commit()
     conn.close()
-    print(f"\nИТОГО: {total_new} новых, {total_changed} изменено, "
-          f"{total_same} без изменений. Данные CMDB обновлены.")
+    print(
+        f"\nИТОГО: {total_new} новых, {total_changed} изменено, "
+        f"{total_same} без изменений. Данные CMDB обновлены."
+    )
 
 
 if __name__ == "__main__":

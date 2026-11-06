@@ -14,7 +14,7 @@ cmdb/lab3/
 
 ## Подготовка (один раз, на honor)
 ```bash
-sudo apt install sqlite3 -y          # если sqlite3 ещё нет
+sudo apt install sqlite3 -y          
 cd ~/git/cmdb && source .venv/bin/activate
 mkdir -p lab3/facts
 ```

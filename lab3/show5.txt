@@ -1,0 +1,18 @@
+cd ~/git/cmdb && source .venv/bin/activate
+
+# ШАГ 1. Собираем "нормальные" facts
+ansible all -m setup --tree lab3/facts/
+# Ожидаем: app01 | SUCCESS, db01 | SUCCESS, web01 | SUCCESS
+
+# ШАГ 2. Загружаем в CMDB (это зафиксирует "нормальные" uptime в БД)
+cd lab3 && python3 load_cmdb.py && cd ..
+
+# ШАГ 3. Имитируем перезагрузку web01 — подменяем uptime в JSON на маленькое число
+sed -i 's/"ansible_uptime_seconds": [0-9]*/"ansible_uptime_seconds": 42/' lab3/facts/web01
+
+# Проверяем, что подмена сработала:
+grep ansible_uptime_seconds lab3/facts/web01
+# Должно быть: "ansible_uptime_seconds": 42,
+
+# ШАГ 4. Запускаем мониторинг — он сравнит подменённый JSON с БД
+python3 lab3/check_reboots.py
